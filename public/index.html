@@ -40,7 +40,6 @@
 
     .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
     .btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     .btn-tg { background: #229ED9; border-color: #229ED9; color: #fff; }
     .btn-tg-lg { font-size: 13px; padding: 11px 16px; border-radius: 12px; }
@@ -111,6 +110,160 @@
     .modal-foot.between { justify-content: space-between; }
     .payload-textview { min-height: 120px; max-height: 55vh; overflow-y: auto; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); white-space: pre-wrap; font-size: 12px; user-select: all; }
     .toast { position: fixed; bottom: 18px; right: 18px; z-index: 60; padding: 10px 15px; border-radius: 12px; background: var(--surface-3); border: 1px solid var(--border-strong); font-size: 12px; font-weight: 800; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" onclick="backToDevices()">
+        <div class="brand-badge">N</div>
+        <div class="truncate">
+          <h1 class="brand-title">App<span>NexusX</span></h1>
+          <p class="brand-sub truncate">Render + PostgreSQL Console</p>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <span id="navExpiryCountdown" class="badge badge-name mono hidden"></span>
+        <a class="btn btn-tg" href="https://t.me/AppNexusX">✈️ <span class="btn-label-sm">Telegram</span></a>
+        <button type="button" onclick="document.documentElement.classList.toggle('dark')" class="btn" title="Theme">🌓</button>
+        <button id="btnNavLock" type="button" onclick="lockPanel()" class="btn hidden">🔒 <span class="btn-label-sm">Lock</span></button>
+        <button id="btnNavRefresh" type="button" onclick="syncNow(true)" class="btn btn-primary hidden">↻ <span class="btn-label-sm">Sync</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="viewExpired" class="auth-wrap hidden">
+      <div class="card auth-card">
+        <span class="auth-badge expired">PANEL EXPIRED</span>
+        <h2 class="auth-title">Plan Expired</h2>
+        <p class="auth-sub">Validity khatam ho gayi hai. Renew ke liye Telegram par @AppNexusX se contact karein.</p>
+        <a href="https://t.me/AppNexusX" class="btn btn-tg btn-tg-lg" style="width:100%;">✈️ Renew on Telegram (@AppNexusX)</a>
+      </div>
+    </section>
+
+    <section id="viewPasswordGate" class="auth-wrap">
+      <div class="card auth-card">
+        <span id="authModeBadge" class="auth-badge">CHECKING SERVER</span>
+        <h2 id="authHeading" class="auth-title">Checking Security...</h2>
+        <p id="authSubtext" class="auth-sub">Connecting to Render API.</p>
+        <form id="formSetPassword" class="hidden" onsubmit="submitInitialSetPassword(event)">
+          <label class="field-label" for="inSetPass1">Set New Password</label>
+          <input id="inSetPass1" type="password" autocomplete="new-password" class="input" required />
+          <label class="field-label" for="inSetPass2">Confirm Password</label>
+          <input id="inSetPass2" type="password" autocomplete="new-password" class="input" required />
+          <div class="modal-foot"><button type="submit" class="btn btn-primary" style="width:100%;">Save &amp; Open</button></div>
+        </form>
+        <form id="formUnlockPassword" class="hidden" onsubmit="submitUnlockPassword(event)">
+          <label class="field-label" for="inUnlockPass">Password</label>
+          <input id="inUnlockPass" type="password" autocomplete="current-password" class="input" required />
+          <div class="modal-foot"><button type="submit" class="btn btn-primary" style="width:100%;">Unlock →</button></div>
+        </form>
+        <div id="authErrorBox" class="auth-error hidden"></div>
+        <div class="auth-db-box mono">Backend: Same-Origin Render API + WebSocket</div>
+      </div>
+    </section>
+
+    <section id="viewDevices" class="hidden">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">AppNexusX Admin</h2>
+          <p id="panelOrigin" class="section-sub mono truncate"></p>
+        </div>
+        <button type="button" onclick="openModal('changePasswordModal')" class="btn btn-soft">🔑 Change Password</button>
+      </div>
+      <div class="stats-row">
+        <div class="stat-box"><span>Total</span><b id="statTotal" class="mono">0</b></div>
+        <div class="stat-box"><span>Online</span><b id="statOnline" class="mono" style="color:var(--ok);">0</b></div>
+        <div class="stat-box"><span>Starred</span><b id="statStarred" class="mono" style="color:var(--fuchsia);">0</b></div>
+      </div>
+      <div class="toolbar">
+        <input id="devSearch" oninput="renderDevices(true)" class="input toolbar-search" placeholder="Search model, phone, carrier, ID..." />
+        <div class="filter-row">
+          <button type="button" onclick="setFilter('all')" data-filter="all" class="filter-tab btn btn-primary">All</button>
+          <button type="button" onclick="setFilter('online')" data-filter="online" class="filter-tab btn">Online</button>
+          <button type="button" onclick="setFilter('offline')" data-filter="offline" class="filter-tab btn">Offline</button>
+          <button type="button" onclick="setFilter('star')" data-filter="star" class="filter-tab btn">★</button>
+        </div>
+      </div>
+      <div id="devicesList" class="stack"></div>
+    </section>
+
+    <section id="viewDeviceDetail" class="hidden">
+      <div class="section-head">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <button type="button" onclick="backToDevices()" class="btn">← Devices</button>
+          <div class="truncate">
+            <div class="device-top" style="margin-bottom:2px;">
+              <h2 id="dvModelName" class="section-title truncate">Device</h2>
+              <span id="dvOnlineBadge" class="badge badge-ok">● ONLINE</span>
+            </div>
+            <p id="dvDeviceId" class="section-sub mono truncate"></p>
+          </div>
+        </div>
+      </div>
+      <div class="stack" style="margin-bottom:12px;">
+        <div id="callFwdBanner" class="hidden banner banner-call">
+          <div>
+            <div class="section-sub" style="color:var(--accent);font-weight:800;">Call Forwarding Active</div>
+            <div id="callFwdBannerText" class="mono" style="font-size:12px;"></div>
+          </div>
+          <button type="button" onclick="disableCallForwarding()" class="btn btn-danger btn-sm">Turn Off</button>
+        </div>
+        <div id="smsFwdBanner" class="hidden banner banner-sms">
+          <div>
+            <div class="section-sub" style="color:var(--fuchsia);font-weight:800;">SMS Forwarding Active</div>
+            <div id="smsFwdBannerText" class="mono" style="font-size:12px;"></div>
+          </div>
+          <button type="button" onclick="disableSmsForwarding()" class="btn btn-danger btn-sm">Turn Off</button>
+        </div>
+      </div>
+      <div class="group-label">Quick Actions</div>
+      <div class="actions-grid">
+        <button type="button" onclick="openCallForwardModal()" class="action-tile"><b>📞 Call Forwarding</b><div id="cardCallFwdSub" class="section-sub mono">Off</div></button>
+        <button type="button" onclick="openSmsForwardModal()" class="action-tile"><b>📡 SMS Forwarding</b><div id="cardSmsFwdSub" class="section-sub mono">Off</div></button>
+        <button type="button" onclick="openSendSmsModal()" class="action-tile"><b>✉️ Send SMS</b><div class="section-sub">SIM 1 / SIM 2</div></button>
+        <button type="button" onclick="openHtmlDetailsModal()" class="action-tile"><b>📄 HTML Details</b><div id="cardHtmlDetailsSub" class="section-sub mono">0 Details</div></button>
+      </div>
+      <div class="group-label">Device Details</div>
+      <div id="dvInfoGrid" class="info-grid"></div>
+      <div class="section-head" style="margin-top:20px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <h3 class="section-title" style="font-size:16px;">Incoming Messages</h3>
+          <span id="msgTotalBadge" class="badge badge-name mono">0</span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <input id="msgSearch" oninput="renderMessages(true)" class="input" style="max-width:240px;" placeholder="Search SMS..." />
+          <button id="btnRefreshSms" type="button" onclick="fetchMessages(true)" class="btn btn-primary">↻ Refresh</button>
+        </div>
+      </div>
+      <div id="messagesList" class="stack"></div>
+    </section>
+  </main>
+
+  <div id="changePasswordModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h3 class="section-title" style="font-size:17px;">🔑 Change Password</h3>
+      <label class="field-label" for="inCurrentPass">Current Password</label><input id="inCurrentPass" type="password" class="input" />
+      <label class="field-label" for="inNewPass1">New Password</label><input id="inNewPass1" type="password" class="input" />
+      <label class="field-label" for="inNewPass2">Confirm New Password</label><input id="inNewPass2" type="password" class="input" />
+      <div class="modal-foot"><button type="button" class="btn" onclick="closeModal('changePasswordModal')">Cancel</button><button type="button" class="btn btn-primary" onclick="submitUpdatePassword()">Update</button></div>
+    </div>
+  </div>
+  <div id="callForwardModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h3 class="section-title" style="font-size:17px;">📞 Call Forwarding</h3>
+      <label class="check-row" style="margin-top:10px;"><span style="font-size:13px;font-weight:800;">Enable Call Forwarding</span><input id="inCallFwdEnabled" type="checkbox" onchange="updateCallUssdPreview()" /></label>
+      <span class="field-label">SIM Slot</span>
+      <div class="sim-grid"><button id="btnCallSim1" type="button" class="btn btn-soft" onclick="selectSim('call', 1)">SIM 1</button><button id="btnCallSim2" type="button" class="btn" onclick="selectSim('call', 2)">SIM 2</button></div>
+      <label class="field-label" for="inCallFwdTarget">Forward To Number</label><input id="inCallFwdTarget" type="tel" class="input mono" oninput="updateCallUssdPreview()" />
+      <div class="auth-db-box mono">USSD: <b id="callUssdPreview">##21#</b></div>
+      <div class="modal-foot"><button type="button" class="btn" onclick="closeModal('callForwardModal')">Cancel</button><button type="button" class="btn btn-primary" onclick="saveCallForwardConfig()">Save</button></div>
+    </div>
+  </div>
+  <div id="smsForwardModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h3 class="section-title" style="font-size:17px;">📡 SMS Forwarding</h3>m: 18px; right: 18px; z-index: 60; padding: 10px 15px; border-radius: 12px; background: var(--surface-3); border: 1px solid var(--border-strong); font-size: 12px; font-weight: 800; }
   </style>
 </head>
 <body>
